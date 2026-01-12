@@ -1,51 +1,53 @@
-
 const express = require('express');
 const mysql = require('mysql2/promise');
 require('dotenv').config();
-const port = 24791;
 
-
-
+// Note: Ensure this port is for your Express server,
+// NOT the database port. Render usually expects process.env.PORT
+const port = process.env.PORT || 3000;
 
 const dbConfig = {
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+    port: process.env.DB_PORT, // <--- MUST be your Aiven port (e.g., 12345)
+    ssl: {
+        rejectUnauthorized: false // <--- REQUIRED for Aiven
+    },
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0
-}
+};
+
+// Create a Connection Pool instead of individual connections
+const pool = mysql.createPool(dbConfig);
 
 const app = express();
 app.use(express.json());
 
-
-
-app.listen(port, () => {
-    console.log(`Server is running on `,port);
-});
-
-
 app.get('/allcards', async (req, res) => {
-try{
-    let connection = await mysql.createConnection(dbConfig);
-    const [rows] = await connection.execute('SELECT * FROM defaultdb.cards');
-    res.json(rows);
-} catch(err){
-    console.error(err);
-    res.status(500).json({message: 'Server error for allcards'});
-}});
-
+    try {
+        // Use the pool to get a connection automatically
+        const [rows] = await pool.execute('SELECT * FROM cards');
+        res.json(rows);
+    } catch (err) {
+        console.error("Database Error:", err);
+        res.status(500).json({ message: 'Server error for allcards', error: err.message });
+    }
+});
 
 app.post('/addcard', async (req, res) => {
     const { card_name, card_pic } = req.body;
     try {
-        let connection = await mysql.createConnection(dbConfig);
-        await connection.execute('INSERT INTO cards (card_name, card_pic) VALUES (?, ?)', [card_name, card_pic]);
-        res.status(201).json({ message: 'Card ' + card_name + ' added successfully' });
+        await pool.execute('INSERT INTO cards (card_name, card_pic) VALUES (?, ?)', [card_name, card_pic]);
+        res.status(201).json({ message: `Card ${card_name} added successfully` });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: 'Server error - could not add card ' + card_name });
+        res.status(500).json({ message: 'Server error - could not add card' });
     }
+});
+
+app.listen(port, () => {
+    console.log(`Server is running on port ${port}`);
 });
