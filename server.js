@@ -29,7 +29,7 @@ app.use(express.json());
 app.get('/allcards', async (req, res) => {
     try {
         // Use the pool to get a connection automatically
-        const [rows] = await pool.execute('SELECT * FROM cards');
+        const [rows] = await pool.execute('SELECT * FROM Cards');
         res.json(rows);
     } catch (err) {
         console.error("Database Error:", err);
@@ -38,10 +38,10 @@ app.get('/allcards', async (req, res) => {
 });
 
 app.post('/addcard', async (req, res) => {
-    const { card_name, card_pic } = req.body;
+    const { Card_name, Card_pic } = req.body;
     try {
-        await pool.execute('INSERT INTO cards (card_name, card_pic) VALUES (?, ?)', [card_name, card_pic]);
-        res.status(201).json({ message: `Card ${card_name} added successfully` });
+        await pool.execute('INSERT INTO Cards (Card_name, Card_pic) VALUES (?, ?)', [Card_name, Card_pic]);
+        res.status(201).json({ message: `Card ${Card_name} added successfully` });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error - could not add card' });
